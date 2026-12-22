@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org). Release builds are attached to the
 [GitHub releases](https://github.com/agungkristd/Kueri/releases) with their SHA-256 checksum.
 
-## Unreleased
+## 1.1.7
 
 - The release DMG is a universal build: Kueri, `pg_dump`, `pg_restore` and `psql` run natively on Apple silicon, so Rosetta is no longer needed.
 - Settings › Privacy › Uninstall Kueri… deletes connections, settings and query history, moves the app to the Trash and quits. The README lists the same two locations for removal by hand.
