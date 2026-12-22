@@ -139,6 +139,17 @@ import SwiftUI
     RunLoop.main.run(until: Date().addingTimeInterval(0.3))
     check("third window joins as the last tab", w1.tabGroup?.windows.last === w3)
 
+    // Uninstall removes the history folder and the preferences domain; the app itself is not touched here.
+    let uDomain = "app.kueri.bench-uninstall" // fixed name: cfprefsd leaves an empty plist when the bench exits
+    let uDir = FileManager.default.temporaryDirectory.appendingPathComponent("kueri-uninstall-\(UUID())")
+    try! FileManager.default.createDirectory(at: uDir, withIntermediateDirectories: true)
+    UserDefaults(suiteName: uDomain)!.set(1, forKey: "x")
+    PrivacySettings.uninstall(domain: uDomain, history: uDir.appendingPathComponent("history.json"), app: nil, quit: false)
+    RunLoop.main.run(until: Date().addingTimeInterval(1.5)) // the detached shell has run once by then
+    check("uninstall removes history folder and preferences", !FileManager.default.fileExists(atPath: uDir.path)
+          && UserDefaults.standard.persistentDomain(forName: uDomain) == nil
+          && !FileManager.default.fileExists(atPath: PrivacySettings.prefsFile(uDomain).path))
+
     // Select-all on focus: focus a field the way a click does and inspect the field editor's selection.
     struct FocusProbe: View {
         @State var text = "New connection"

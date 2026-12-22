@@ -104,7 +104,19 @@ keymap where every shortcut can be changed.
    ```
 
 The DMG carries everything it needs, including `pg_dump`, `pg_restore` and `psql` for PostgreSQL
-export and import. It's built for Intel Macs and runs on Apple silicon through Rosetta.
+export and import. It's a universal build and runs natively on Intel and Apple silicon Macs.
+
+### Uninstall
+
+Move `Kueri.app` to the Trash, then remove the two places Kueri writes to:
+
+```sh
+defaults delete app.kueri                          # connections and settings
+rm -r ~/Library/Application\ Support/Kueri         # query history
+```
+
+**Settings › Privacy › Uninstall Kueri…** does all three steps for you. Nothing else is left behind. Export and import use temporary files that Kueri deletes when the
+job ends, and macOS clears that folder on its own.
 
 ## Build from source
 
@@ -174,7 +186,7 @@ PostgreSQL client tools, OpenSSL and MIT Kerberos under their own permissive lic
 - Deleting several rows runs one DELETE per row, not in a transaction; a failure part-way leaves
   the rows before it deleted.
 - A foreign key over several columns is followed by the clicked column only.
-- The release DMG is built for Intel Macs (Apple silicon runs it through Rosetta) and isn't notarized,
+- The release DMG isn't notarized,
   so macOS asks you to allow it once (see [Install](#install)).
 - The `pg_restore` bundled in the DMG reads gzip-compressed archives only; for zstd or lz4 archives,
   install Postgres.app or Homebrew PostgreSQL, which Kueri then prefers.

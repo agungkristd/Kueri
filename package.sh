@@ -1,7 +1,9 @@
 #!/bin/sh
-# Builds a self-contained Kueri-<version>.dmg for people who don't build from source.
+# Builds a self-contained universal Kueri-<version>.dmg for people who don't build from source.
 # The Homebrew libraries (libpq, OpenSSL, Kerberos) and the PostgreSQL client tools
 # (pg_dump, pg_restore, psql) are copied into the app, so nothing else needs installing.
+# Runs on an Intel Mac: the Intel slice comes from the local Homebrew, the Apple silicon slice
+# from Homebrew's arm64 bottles, downloaded once into tmp/arm64 (ignored by git).
 set -e
 cd "$(dirname "$0")"
 ./build.sh
@@ -9,21 +11,44 @@ VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Kueri.ap
 APP=Kueri.app
 PQ=$(brew --prefix libpq 2>/dev/null || echo /usr/local/opt/libpq)
 
+ARM=tmp/arm64
+if [ ! -d "$ARM/libpq" ]; then
+  mkdir -p "$ARM"
+  for f in libpq openssl@4 krb5 readline; do
+    # url and sha256 of the bottle, from the formula's JSON; the download must match the checksum.
+    read -r url sha <<EOT
+$(curl -sfL "https://formulae.brew.sh/api/formula/$f.json" | python3 -c 'import json,sys; b=json.load(sys.stdin)["bottle"]["stable"]["files"]["arm64_sequoia"]; print(b["url"], b["sha256"])')
+EOT
+    curl -sfL -H "Authorization: Bearer QQ==" "$url" -o "$ARM/$f.tar.gz"
+    echo "$sha  $ARM/$f.tar.gz" | shasum -a 256 -c - >/dev/null
+    tar xzf "$ARM/$f.tar.gz" -C "$ARM" && rm "$ARM/$f.tar.gz"
+  done
+fi
+APQ=$(echo "$ARM"/libpq/*); ASSL=$(echo "$ARM"/openssl@4/*)
+swift build -c release --arch arm64 --build-path .build/arm64 -Xcc -I"$APQ/include" -Xlinker -L"$APQ/lib" -Xcc -I"$ASSL/include" -Xlinker -L"$ASSL/lib"
+lipo -create .build/release/Kueri .build/arm64/arm64-apple-macosx/release/Kueri -output "$APP/Contents/MacOS/Kueri"
+
 mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/Helpers"
-for t in pg_dump pg_restore psql; do cp "$PQ/bin/$t" "$APP/Contents/Helpers/"; done
-chmod u+w "$APP/Contents/Helpers/"*
+for t in pg_dump pg_restore psql; do lipo -create "$PQ/bin/$t" "$APQ/bin/$t" -output "$APP/Contents/Helpers/$t"; done
 
 # Copy every non-system library the app and helpers load (recursively) into Frameworks and
 # point all references at @rpath, so the bundle never looks in /usr/local or /opt/homebrew.
-python3 - "$APP" <<'PY'
-import os, shutil, subprocess, sys
-app = sys.argv[1]
+# A library both slices need is joined with lipo; one only the arm64 slice loads (readline for
+# psql, OpenSSL 4) stays arm64-only, which dyld never looks at on Intel.
+python3 - "$APP" "$ARM" <<'PY'
+import glob, os, subprocess, sys
+app, arm = sys.argv[1], sys.argv[2]
 fw = os.path.join(app, "Contents/Frameworks")
 bins = [os.path.join(app, "Contents/MacOS/Kueri")] + [os.path.join(app, "Contents/Helpers", f) for f in os.listdir(os.path.join(app, "Contents/Helpers"))]
+# Bottles are relocatable: their load commands carry @@HOMEBREW_PREFIX@@ / @@HOMEBREW_CELLAR@@.
+armlibs = {os.path.basename(p): os.path.realpath(p) for p in glob.glob(os.path.join(arm, "*/*/lib/*.dylib"))}
 
 def deps(path):
-    out = subprocess.run(["otool", "-L", path], capture_output=True, text=True, check=True).stdout.splitlines()[1:]
-    return [l.strip().split(" (")[0] for l in out if l.strip().startswith(("/usr/local/", "/opt/homebrew/"))]
+    out = subprocess.run(["otool", "-arch", "all", "-L", path], capture_output=True, text=True, check=True).stdout.splitlines()
+    return sorted({l.strip().split(" (")[0] for l in out if l.startswith("\t") and l.strip().startswith(("/usr/local/", "/opt/homebrew/", "@@HOMEBREW_"))})
+
+def source(d):
+    return armlibs[os.path.basename(d)] if d.startswith("@@HOMEBREW_") else os.path.realpath(d)
 
 todo, copied = list(bins), {}
 while todo:
@@ -32,7 +57,8 @@ while todo:
         name = os.path.basename(d)
         if name not in copied:
             dst = os.path.join(fw, name)
-            shutil.copy(os.path.realpath(d), dst)
+            srcs = sorted({source(x) for x in deps(f) if os.path.basename(x) == name})
+            subprocess.run(["lipo", "-create", *srcs, "-output", dst], check=True)
             os.chmod(dst, 0o755)
             copied[name] = dst
             todo.append(dst)
@@ -49,6 +75,8 @@ for f in bins + list(copied.values()):
 left = [f for f in bins + list(copied.values()) if deps(f)]
 if left: sys.exit("still linked to Homebrew: " + ", ".join(left))
 print("bundled:", ", ".join(sorted(copied)))
+for f in bins + list(copied.values()):
+    print(" ", os.path.basename(f), subprocess.run(["lipo", "-archs", f], capture_output=True, text=True, check=True).stdout.strip())
 PY
 
 # License texts of everything bundled (their licenses require them with redistribution).
@@ -61,6 +89,7 @@ cp THIRD_PARTY_NOTICES.md "$L/"
 cp "$PQ/COPYRIGHT" "$L/PostgreSQL-libpq-COPYRIGHT.txt"
 cp "$SSL/LICENSE.txt" "$L/OpenSSL-LICENSE.txt"
 cp "$KRB/NOTICE" "$L/MIT-Kerberos-NOTICE.txt"
+cp "$ARM"/readline/*/COPYING "$L/GNU-Readline-COPYING.txt"
 
 # Inner code first, then the app, with the same identity build.sh used (see README for opening a
 # downloaded copy: it isn't notarized).

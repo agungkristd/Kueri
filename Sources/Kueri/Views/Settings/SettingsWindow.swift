@@ -174,12 +174,13 @@ private struct QuerySettings: View {
     }
 }
 
-private struct PrivacySettings: View {
+struct PrivacySettings: View { // not private: Bench calls `uninstall`
     @AppStorage(Prefs.saveHistoryKey) private var saveHistory = true
     @State private var confirmClear = false
-    private var prefsFile: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Preferences/\(Bundle.main.bundleIdentifier ?? "app.kueri").plist")
+    @State private var confirmUninstall = false
+    private var prefsFile: URL { Self.prefsFile(Bundle.main.bundleIdentifier ?? "app.kueri") }
+    static func prefsFile(_ domain: String) -> URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences/\(domain).plist")
     }
     var body: some View {
         Form {
@@ -205,11 +206,42 @@ private struct PrivacySettings: View {
                 Text("Saved connections, including passwords, are stored unencrypted in this file (readable only by your user account).")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section {
+                HStack {
+                    Text("Deletes the two files above, moves Kueri to the Trash and quits. Nothing else is left behind.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Uninstall Kueri…", role: .destructive) { confirmUninstall = true }
+                }
+            } header: { Text("Uninstall") }
         }
         .formStyle(.grouped)
         .confirmationDialog("Clear all query history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { QueryHistory.shared.clearAll() }
         } message: { Text("Every saved query for every connection is removed. This can't be undone.") }
+        .confirmationDialog("Uninstall Kueri?", isPresented: $confirmUninstall) {
+            Button("Uninstall", role: .destructive) { Self.uninstall() }
+        } message: { Text("All connections, settings and query history are deleted and Kueri.app is moved to the Trash. This can't be undone.") }
+    }
+
+    /// Removes everything Kueri writes (the history folder and the preferences domain), trashes
+    /// the app and exits. `exit`, not `NSApp.terminate`: a normal quit saves window state back
+    /// into the preferences that were just deleted.
+    @MainActor static func uninstall(domain: String = Bundle.main.bundleIdentifier ?? "app.kueri", history: URL? = nil,
+                                     app: URL? = Bundle.main.bundleURL, quit: Bool = true) {
+        try? FileManager.default.removeItem(at: (history ?? QueryHistory.shared.url).deletingLastPathComponent())
+        UserDefaults.standard.removePersistentDomain(forName: domain)
+        UserDefaults.standard.synchronize()
+        // cfprefsd writes the domain back as an empty plist when this process exits, so a detached
+        // shell finishes the job once Kueri is gone: it deletes the domain again, now with no
+        // client attached, and removes the file. Repeated for five seconds to outlast a late write.
+        let rm = Process()
+        rm.executableURL = URL(fileURLWithPath: "/bin/sh")
+        rm.arguments = ["-c", "for i in 1 2 3 4 5; do sleep 1; defaults delete \"$0\" 2>/dev/null; rm -f \"$1\"; done",
+                        domain, prefsFile(domain).path]
+        try? rm.run()
+        if let app { try? FileManager.default.trashItem(at: app, resultingItemURL: nil) }
+        if quit { exit(0) }
     }
 
     private func reveal(_ url: URL) {
