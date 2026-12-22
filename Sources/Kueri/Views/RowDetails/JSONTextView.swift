@@ -9,6 +9,7 @@ struct JSONTextView: NSViewRepresentable {
     var editable = true
     var search = ""
     var maxLines: Int?          // nil shows everything
+    var highlight = true        // JSON colours; off for a long plain-text value shown in this view
     var onChange: (String) -> Void = { _ in }
     /// Whether the line cap hides part of the value at the current width (wrapped lines count),
     /// reported when it changes; the Details panel shows its "Show all" button from this.
@@ -115,7 +116,7 @@ struct JSONTextView: NSViewRepresentable {
         if tv.string != text || c.search != search {
             if tv.string != text { tv.string = text }
             c.search = search
-            Self.colour(tv, search: search)
+            Self.colour(tv, search: search, json: highlight)
         }
     }
 
@@ -126,12 +127,12 @@ struct JSONTextView: NSViewRepresentable {
 
     /// Colours as layout-manager temporary attributes, like the SQL editor: the text and its undo
     /// history stay plain. Search matches get a yellow background.
-    static func colour(_ tv: NSTextView, search: String) {
+    static func colour(_ tv: NSTextView, search: String, json: Bool = true) {
         guard let lm = tv.layoutManager else { return }
         let s = tv.string as NSString, all = NSRange(location: 0, length: s.length)
         lm.removeTemporaryAttribute(.foregroundColor, forCharacterRange: all)
         lm.removeTemporaryAttribute(.backgroundColor, forCharacterRange: all)
-        for (r, t) in jsonTokens(tv.string) {
+        for (r, t) in json ? jsonTokens(tv.string) : [] {
             let c: NSColor = switch t {
             case .key: .systemTeal
             case .string: .systemGreen

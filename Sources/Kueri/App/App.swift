@@ -142,11 +142,10 @@ struct TabCommands: Commands {
     @FocusedValue(\.renameConnection) private var renameConnection
     @FocusedValue(\.switchDatabase) private var switchDatabase
     @FocusedValue(\.newQueryTab) private var newQueryTab
-    /// The same path as the tab bar's "+": AppKit makes the window a tab before it's shown.
-    /// openWindow shows a separate window first and only then can it be moved into the tabs.
-    private func newConnectionTab() {
-        if !NSApp.sendAction(#selector(NSResponder.newWindowForTab(_:)), to: nil, from: nil) { openWindow(id: "main") }
-    }
+    /// Not `newWindowForTab`: AppKit inserts that tab right after the current one, and moving it
+    /// afterwards (tab group remove + add) asserts inside NSTabBar. TabJoiner adds the new window
+    /// after the last tab and keeps it invisible until then.
+    private func newConnectionTab() { openWindow(id: "main") }
     var body: some Commands {
         CommandGroup(after: .newItem) {
             Button("New Tab") {

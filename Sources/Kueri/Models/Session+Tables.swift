@@ -365,6 +365,13 @@ extension Session {
             : "CREATE DATABASE \(quoteIdent(name))"
     }
 
+    /// Databases made outside Kueri (psql, a migration) only show up once the list is read again.
+    /// Called when the switcher opens; a failure keeps the list it has.
+    func refreshDatabases() async {
+        guard let d = try? await onQueue({ try $0.databases() }), d != databases else { return }
+        databases = d
+    }
+
     func createDatabase(_ name: String, open: Bool) async throws {
         let sql = createDatabaseSQL(name)
         databases = try await onQueue { db in _ = try db.query(sql); return try db.databases() }

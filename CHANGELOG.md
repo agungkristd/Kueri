@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). Release builds are attached to the
 [GitHub releases](https://github.com/agungkristd/Kueri/releases) with their SHA-256 checksum.
 
+## Unreleased
+
+- Long text values in the Details panel use the same text view as JSON, so a very long value no longer slows every row selection.
+- Fixed: scrolling the Details panel could lock the app in a layout loop and end in a crash; each field no longer measures its own width.
+- The database switcher reads the database list again each time it opens, so databases created outside Kueri appear.
+- Fixed: a new connection tab opened right after the current tab instead of last, so with the first tab active it took the second slot and pushed the other tab along.
+
 ## 1.1.5
 
 - Fixed: a details field that fit exactly in its collapsed height still offered Show all.

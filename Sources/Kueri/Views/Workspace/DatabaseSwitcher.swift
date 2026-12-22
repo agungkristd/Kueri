@@ -100,6 +100,7 @@ struct DatabaseDropdown: View {
             }
         }
         .onDisappear { monitor.map(NSEvent.removeMonitor); monitor = nil }
+        .task { await session.refreshDatabases() }
     }
 
     private func move(_ step: Int) {

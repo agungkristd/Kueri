@@ -19,7 +19,10 @@ struct TabJoiner: NSViewRepresentable {
             // Keeps SwiftUI's own tabbingIdentifier: a new window only opens straight into the tab group
             // when it matches the existing windows.
             w.tabbingMode = .preferred
+            // The last tab of the group hosts the new one, so it opens last. `addTabbedWindow` puts a
+            // window right after its host; with the first tab as host the new tab took the second slot.
             let host = NSApp.windows.first(where: { $0 !== w && $0.isVisible && $0.tabbingIdentifier == w.tabbingIdentifier })
+                .map { $0.tabGroup?.windows.last ?? $0 }
             let joining = host != nil && w.tabbedWindows?.count ?? 1 <= 1
             if joining { w.alphaValue = 0 } // shown only once it's a tab, not as a window first
             DispatchQueue.main.async {

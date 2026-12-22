@@ -132,6 +132,12 @@ import SwiftUI
     w2.contentView = NSHostingView(rootView: TabJoiner(workspace: true)); w2.orderFront(nil)
     RunLoop.main.run(until: Date().addingTimeInterval(0.3))
     check("second window joins as tab", w1.tabbedWindows?.contains(w2) == true)
+    // The first tab is active when a third window opens: it must still become the last tab.
+    w1.makeKeyAndOrderFront(nil)
+    let w3 = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    w3.contentView = NSHostingView(rootView: TabJoiner(workspace: true)); w3.orderFront(nil)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    check("third window joins as the last tab", w1.tabGroup?.windows.last === w3)
 
     // Select-all on focus: focus a field the way a click does and inspect the field editor's selection.
     struct FocusProbe: View {

@@ -13,7 +13,7 @@ struct RowDetails: View {
     @State private var expanded: Set<Int> = []
     @State private var clippedJSON: Set<Int> = [] // JSON fields whose 8-line view hides wrapped lines (reported by the view)
     @State private var copied: Int?               // field whose value was just copied (brief checkmark)
-    @State private var fieldWidths: [Int: CGFloat] = [:] // each field's text width, for wrapped-line counts
+    @State private var fieldWidth: CGFloat = 0 // the text width every field shares, for wrapped-line counts
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,6 +32,11 @@ struct RowDetails: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(fields(row), id: \.self) { i in field(i, result.rows[row][i]) }
                     }
+                    // Measured once for all fields. A GeometryReader per field wrote state every time a
+                    // row appeared while scrolling, and the main thread never left SwiftUI layout.
+                    .background(GeometryReader { g in
+                        Color.clear.onAppear { setWidth(g.size.width) }.onChange(of: g.size.width) { setWidth($1) }
+                    })
                     .padding(.horizontal, 14)
                     .padding(.bottom, 14)
                 }
@@ -44,6 +49,13 @@ struct RowDetails: View {
         // clippedJSON is not reset here: the JSON view only reports a change, so a field that stays
         // clipped on the next row would never be reported again and the button would vanish.
         .onChange(of: row) { expanded = [] }
+    }
+
+    /// The text width inside a field box: the stack width minus the box padding (8 + 8) and the
+    /// menu column (18). Written only on a real change, so layout never feeds back into itself.
+    private func setWidth(_ stack: CGFloat) {
+        let w = max(0, stack - 34)
+        if abs(w - fieldWidth) > 0.5 { fieldWidth = w }
     }
 
     /// Fields whose name or value contains the search text.
@@ -68,8 +80,11 @@ struct RowDetails: View {
         // While searching, show matching values in full so the hit isn't hidden below the fold.
         let open = expanded.contains(i) || (!search.isEmpty && text.localizedCaseInsensitiveContains(search))
         let multiline = text.contains("\n") || text.count > 40
+        // A long plain value goes through the same NSTextView as JSON: SwiftUI's Text and
+        // TextField lay out the whole value on every pass (~700 ms for 34 KB, measured).
+        let longText = !jsonView && text.count > 1500
         let options = editable && !jsonView ? choices(i) : nil
-        let clipped = Self.clipped(text, jsonView: jsonView, editable: editable, width: fieldWidths[i] ?? 0)
+        let clipped = Self.clipped(text, jsonView: jsonView, editable: editable, width: fieldWidth)
         VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text(marked(AttributedString(result.columns[i]))).font(.callout)
@@ -100,8 +115,8 @@ struct RowDetails: View {
             } else {
               VStack(alignment: .leading, spacing: 4) {
                 Group {
-                    if jsonView {
-                        JSONTextView(text: text, editable: editable, search: search, maxLines: open ? nil : 8, onChange: { new in
+                    if jsonView || longText {
+                        JSONTextView(text: text, editable: editable, search: search, maxLines: open ? nil : 8, highlight: jsonView, onChange: { new in
                             // Back to the formatted original (or the stored text) counts as unchanged.
                             if new == json || new == value { edits.removeValue(forKey: i) } else { edits[i] = .some(new) }
                         }, onClipped: { c in if c != clippedJSON.contains(i) { if c { clippedJSON.insert(i) } else { clippedJSON.remove(i) } } })
@@ -127,12 +142,6 @@ struct RowDetails: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                // The text's real width (an estimate from the panel width was a few points off and
-                // counted a line that wasn't there).
-                .background(GeometryReader { g in
-                    Color.clear.onAppear { fieldWidths[i] = g.size.width }
-                        .onChange(of: g.size.width) { if fieldWidths[i] != $1 { fieldWidths[i] = $1 } }
-                })
                 .padding(.trailing, 18) // room for the menu
                 .overlay(alignment: .topTrailing) {
                     fieldMenu(i, value: current, reformat: jsonView, isNull: isNull, editable: editable, jsonView: jsonView, multiline: multiline, open: open, changed: changed)
