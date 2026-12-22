@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org). Release builds are attached to the
 [GitHub releases](https://github.com/agungkristd/Kueri/releases) with their SHA-256 checksum.
 
-## Unreleased
+## 1.1.6
 
 - Long text values in the Details panel use the same text view as JSON, so a very long value no longer slows every row selection.
 - Fixed: scrolling the Details panel could lock the app in a layout loop and end in a crash; each field no longer measures its own width.
