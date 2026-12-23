@@ -1,0 +1,4 @@
+libpq 19.0 0f7195c10825b1d24cb826d54419e387eb80a403d21d25637f465c0ad5f11f88 https://ghcr.io/v2/homebrew/core/libpq/blobs/sha256:0f7195c10825b1d24cb826d54419e387eb80a403d21d25637f465c0ad5f11f88
+openssl@4 4.1.1 5113ce59c9aa7434c1bc3fd30e0c6d8d37454e345d1dba5fbe2d0492a88fc8b9 https://ghcr.io/v2/homebrew/core/openssl/4/blobs/sha256:5113ce59c9aa7434c1bc3fd30e0c6d8d37454e345d1dba5fbe2d0492a88fc8b9
+krb5 1.22.5 3fb39dbbe0b81886b612c6db38fec7f8bef7c6b4dab84eb81411282d650f4af2 https://ghcr.io/v2/homebrew/core/krb5/blobs/sha256:3fb39dbbe0b81886b612c6db38fec7f8bef7c6b4dab84eb81411282d650f4af2
+readline 8.3.6 461763fa21c050a59e5bbceedf67dcacf24e4aa4604490d73f0c9fa0f40e7fe5 https://ghcr.io/v2/homebrew/core/readline/blobs/sha256:461763fa21c050a59e5bbceedf67dcacf24e4aa4604490d73f0c9fa0f40e7fe5

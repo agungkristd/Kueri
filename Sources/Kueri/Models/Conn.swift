@@ -55,13 +55,14 @@ struct Conn: Codable, Identifiable, Hashable {
 /// One-time import from the app's previous name (LiteTable, bundle id local.litetable): connections,
 /// panel settings and query history. Copies only; never deletes the old data.
 enum LegacyMigration {
-    static func run(defaults d: UserDefaults = .standard, old: UserDefaults? = UserDefaults(suiteName: "local.litetable"),
+    static let domain = "local.litetable", folder = "LiteTable" // also what Uninstall removes
+    static func run(defaults d: UserDefaults = .standard, old: UserDefaults? = UserDefaults(suiteName: domain),
                     support: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]) {
         if d.data(forKey: "conns") == nil, let old, old.data(forKey: "conns") != nil {
             for k in ["conns", "showDetails", "showEditor"] { if let v = old.object(forKey: k) { d.set(v, forKey: k) } }
         }
         let fm = FileManager.default
-        let oldHistory = support.appendingPathComponent("LiteTable/history.json")
+        let oldHistory = support.appendingPathComponent("\(folder)/history.json")
         let newHistory = support.appendingPathComponent("Kueri/history.json")
         if !fm.fileExists(atPath: newHistory.path), fm.fileExists(atPath: oldHistory.path) {
             try? fm.createDirectory(at: newHistory.deletingLastPathComponent(), withIntermediateDirectories: true)

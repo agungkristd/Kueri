@@ -3,6 +3,11 @@
 Versions follow [Semantic Versioning](https://semver.org). Release builds are attached to the
 [GitHub releases](https://github.com/agungkristd/Kueri/releases) with their SHA-256 checksum.
 
+## Unreleased
+
+- Uninstall Kueri… also removes the settings and history left by pre-release builds.
+- The Apple silicon libraries of the release build are pinned in `arm64-bottles.txt` and checked against it on every build.
+
 ## 1.1.7
 
 - The release DMG is a universal build: Kueri, `pg_dump`, `pg_restore` and `psql` run natively on Apple silicon, so Rosetta is no longer needed.

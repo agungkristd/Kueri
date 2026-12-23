@@ -115,8 +115,10 @@ defaults delete app.kueri                          # connections and settings
 rm -r ~/Library/Application\ Support/Kueri         # query history
 ```
 
-**Settings › Privacy › Uninstall Kueri…** does all three steps for you. Nothing else is left behind. Export and import use temporary files that Kueri deletes when the
-job ends, and macOS clears that folder on its own.
+**Settings › Privacy › Uninstall Kueri…** does all three steps for you. Nothing else is left behind.
+
+Export and import use temporary files that Kueri deletes when the job ends, and macOS clears
+that folder on its own.
 
 ## Build from source
 

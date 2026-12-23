@@ -6,25 +6,37 @@
 # from Homebrew's arm64 bottles, downloaded once into tmp/arm64 (ignored by git).
 set -e
 cd "$(dirname "$0")"
+# The arm64 bottles are pinned in arm64-bottles.txt (formula, version, sha256, url), so a download
+# is checked against a value that lives in this repository. `./package.sh --update-bottles` rewrites
+# that file from the Homebrew API; review the diff, then commit it.
+LOCK=arm64-bottles.txt
+if [ "$1" = "--update-bottles" ]; then
+  for f in libpq openssl@4 krb5 readline; do
+    curl -sfL "https://formulae.brew.sh/api/formula/$f.json" | python3 -c '
+import json, sys
+d = json.load(sys.stdin); b = d["bottle"]["stable"]["files"]["arm64_sequoia"]
+ver = d["versions"]["stable"] + ("_%d" % d["revision"] if d["revision"] else "")
+print(d["name"], ver, b["sha256"], b["url"])'
+  done > "$LOCK"
+  cat "$LOCK"; exit 0
+fi
 ./build.sh
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Kueri.app/Contents/Info.plist)
 APP=Kueri.app
 PQ=$(brew --prefix libpq 2>/dev/null || echo /usr/local/opt/libpq)
 
 ARM=tmp/arm64
-if [ ! -d "$ARM/libpq" ]; then
-  mkdir -p "$ARM"
-  for f in libpq openssl@4 krb5 readline; do
-    # url and sha256 of the bottle, from the formula's JSON; the download must match the checksum.
-    read -r url sha <<EOT
-$(curl -sfL "https://formulae.brew.sh/api/formula/$f.json" | python3 -c 'import json,sys; b=json.load(sys.stdin)["bottle"]["stable"]["files"]["arm64_sequoia"]; print(b["url"], b["sha256"])')
-EOT
-    curl -sfL -H "Authorization: Bearer QQ==" "$url" -o "$ARM/$f.tar.gz"
-    echo "$sha  $ARM/$f.tar.gz" | shasum -a 256 -c - >/dev/null
-    tar xzf "$ARM/$f.tar.gz" -C "$ARM" && rm "$ARM/$f.tar.gz"
-  done
-fi
-APQ=$(echo "$ARM"/libpq/*); ASSL=$(echo "$ARM"/openssl@4/*)
+mkdir -p "$ARM"
+while read -r f ver sha url; do
+  case "$url" in https://ghcr.io/v2/homebrew/core/*) ;; *) echo "unexpected bottle url: $url" >&2; exit 1;; esac
+  tgz="$ARM/$f-$ver.tar.gz"
+  [ -f "$tgz" ] || curl -sfL --proto '=https' -H "Authorization: Bearer QQ==" "$url" -o "$tgz"
+  echo "$sha  $tgz" | shasum -a 256 -c - >/dev/null   # on every run, cached archive included
+  [ -d "$ARM/$f/$ver" ] || tar xzf "$tgz" -C "$ARM"
+done < "$LOCK"
+APQ="$ARM/libpq/$(awk '$1 == "libpq" { print $2 }' "$LOCK")"; ASSL="$ARM/openssl@4/$(awk '$1 == "openssl@4" { print $2 }' "$LOCK")"
+# Homebrew stopped publishing Intel bottles, so the Intel slice (local Homebrew) can lag behind.
+echo "libpq: Intel $("$PQ/bin/pg_dump" --version | awk '{ print $NF }'), arm64 $(basename "$APQ")"
 swift build -c release --arch arm64 --build-path .build/arm64 -Xcc -I"$APQ/include" -Xlinker -L"$APQ/lib" -Xcc -I"$ASSL/include" -Xlinker -L"$ASSL/lib"
 lipo -create .build/release/Kueri .build/arm64/arm64-apple-macosx/release/Kueri -output "$APP/Contents/MacOS/Kueri"
 
@@ -89,7 +101,7 @@ cp THIRD_PARTY_NOTICES.md "$L/"
 cp "$PQ/COPYRIGHT" "$L/PostgreSQL-libpq-COPYRIGHT.txt"
 cp "$SSL/LICENSE.txt" "$L/OpenSSL-LICENSE.txt"
 cp "$KRB/NOTICE" "$L/MIT-Kerberos-NOTICE.txt"
-cp "$ARM"/readline/*/COPYING "$L/GNU-Readline-COPYING.txt"
+cp "$ARM/readline/$(awk '$1 == "readline" { print $2 }' "$LOCK")/COPYING" "$L/GNU-Readline-COPYING.txt"
 
 # Inner code first, then the app, with the same identity build.sh used (see README for opening a
 # downloaded copy: it isn't notarized).

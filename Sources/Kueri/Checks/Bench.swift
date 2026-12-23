@@ -144,7 +144,7 @@ import SwiftUI
     let uDir = FileManager.default.temporaryDirectory.appendingPathComponent("kueri-uninstall-\(UUID())")
     try! FileManager.default.createDirectory(at: uDir, withIntermediateDirectories: true)
     UserDefaults(suiteName: uDomain)!.set(1, forKey: "x")
-    PrivacySettings.uninstall(domain: uDomain, history: uDir.appendingPathComponent("history.json"), app: nil, quit: false)
+    PrivacySettings.uninstall(domains: [uDomain], folders: [uDir], app: nil, quit: false)
     RunLoop.main.run(until: Date().addingTimeInterval(1.5)) // the detached shell has run once by then
     check("uninstall removes history folder and preferences", !FileManager.default.fileExists(atPath: uDir.path)
           && UserDefaults.standard.persistentDomain(forName: uDomain) == nil

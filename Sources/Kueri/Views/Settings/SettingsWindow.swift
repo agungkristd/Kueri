@@ -224,21 +224,23 @@ struct PrivacySettings: View { // not private: Bench calls `uninstall`
         } message: { Text("All connections, settings and query history are deleted and Kueri.app is moved to the Trash. This can't be undone.") }
     }
 
-    /// Removes everything Kueri writes (the history folder and the preferences domain), trashes
-    /// the app and exits. `exit`, not `NSApp.terminate`: a normal quit saves window state back
-    /// into the preferences that were just deleted.
-    @MainActor static func uninstall(domain: String = Bundle.main.bundleIdentifier ?? "app.kueri", history: URL? = nil,
-                                     app: URL? = Bundle.main.bundleURL, quit: Bool = true) {
-        try? FileManager.default.removeItem(at: (history ?? QueryHistory.shared.url).deletingLastPathComponent())
-        UserDefaults.standard.removePersistentDomain(forName: domain)
+    /// Removes everything Kueri writes (the history folder and the preferences domain, and the
+    /// same two of its old name LiteTable), trashes the app and exits. `exit`, not
+    /// `NSApp.terminate`: a normal quit saves window state back into the deleted preferences.
+    @MainActor static func uninstall(domains: [String] = [Bundle.main.bundleIdentifier ?? "app.kueri", LegacyMigration.domain],
+                                     folders: [URL]? = nil, app: URL? = Bundle.main.bundleURL, quit: Bool = true) {
+        let history = QueryHistory.shared.url.deletingLastPathComponent()
+        for f in folders ?? [history, history.deletingLastPathComponent().appendingPathComponent(LegacyMigration.folder)] {
+            try? FileManager.default.removeItem(at: f)
+        }
+        for d in domains { UserDefaults.standard.removePersistentDomain(forName: d) }
         UserDefaults.standard.synchronize()
-        // cfprefsd writes the domain back as an empty plist when this process exits, so a detached
-        // shell finishes the job once Kueri is gone: it deletes the domain again, now with no
+        // cfprefsd writes a domain back as an empty plist when this process exits, so a detached
+        // shell finishes the job once Kueri is gone: it deletes each domain again, now with no
         // client attached, and removes the file. Repeated for five seconds to outlast a late write.
         let rm = Process()
         rm.executableURL = URL(fileURLWithPath: "/bin/sh")
-        rm.arguments = ["-c", "for i in 1 2 3 4 5; do sleep 1; defaults delete \"$0\" 2>/dev/null; rm -f \"$1\"; done",
-                        domain, prefsFile(domain).path]
+        rm.arguments = ["-c", "for i in 1 2 3 4 5; do sleep 1; for d; do defaults delete \"$d\" 2>/dev/null; rm -f ~/Library/Preferences/\"$d\".plist; done; done", "sh"] + domains
         try? rm.run()
         if let app { try? FileManager.default.trashItem(at: app, resultingItemURL: nil) }
         if quit { exit(0) }
