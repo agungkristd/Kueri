@@ -3,6 +3,10 @@
 Versions follow [Semantic Versioning](https://semver.org). Release builds are attached to the
 [GitHub releases](https://github.com/agungkristd/Kueri/releases) with their SHA-256 checksum.
 
+## 1.1.9
+
+- `Kueri --shots <sqlite> <out dir>` renders the README screenshots from the app itself. The README pictures are refreshed from the current UI.
+
 ## 1.1.8
 
 - Uninstall Kueri… also removes the settings and history left by pre-release builds.
