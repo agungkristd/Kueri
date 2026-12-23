@@ -32,7 +32,10 @@ while read -r f ver sha url; do
   tgz="$ARM/$f-$ver.tar.gz"
   [ -f "$tgz" ] || curl -sfL --proto '=https' -H "Authorization: Bearer QQ==" "$url" -o "$tgz"
   echo "$sha  $tgz" | shasum -a 256 -c - >/dev/null   # on every run, cached archive included
-  [ -d "$ARM/$f/$ver" ] || tar xzf "$tgz" -C "$ARM"
+  # Extracted fresh on every run: only the archive is checksummed, so a cached tree is not trusted.
+  # Bottles ship read-only directories, hence the chmod before rm.
+  [ -d "$ARM/$f" ] && chmod -R u+w "$ARM/$f" && rm -rf "$ARM/$f"
+  tar xzf "$tgz" -C "$ARM"
 done < "$LOCK"
 APQ="$ARM/libpq/$(awk '$1 == "libpq" { print $2 }' "$LOCK")"; ASSL="$ARM/openssl@4/$(awk '$1 == "openssl@4" { print $2 }' "$LOCK")"
 # Homebrew stopped publishing Intel bottles, so the Intel slice (local Homebrew) can lag behind.
