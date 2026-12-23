@@ -16,6 +16,7 @@ import SwiftUI
             MainActor.assumeIsolated { perf(a[i + 1], table: i + 2 < a.count ? a[i + 2] : nil) }; exit(0)
         }
         if a.contains("--bench") { MainActor.assumeIsolated { bench() }; exit(0) }
+        if let i = a.firstIndex(of: "--shots"), i + 2 < a.count { MainActor.assumeIsolated { shots(a[i + 1], out: a[i + 2]) }; exit(0) }
         if let i = a.firstIndex(of: "--probe"), a.count >= i + 8 { probe(Array(a[(i + 1)...])); exit(0) }
         NotificationCenter.default.addObserver(forName: NSApplication.didFinishLaunchingNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {

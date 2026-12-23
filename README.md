@@ -146,6 +146,7 @@ swift build -Xcc -I"$(brew --prefix libpq)/include" -Xlinker -L"$(brew --prefix 
   -Xcc -I"$(brew --prefix openssl@3)/include" -Xlinker -L"$(brew --prefix openssl@3)/lib"
 .build/debug/Kueri --selftest            # driver and logic checks (debug build: they are asserts)
 Kueri.app/Contents/MacOS/Kueri --bench   # grid performance and UI behaviour checks
+Kueri.app/Contents/MacOS/Kueri --shots sample.sqlite docs/   # renders the README screenshots
 ```
 
 `--probe <sqlite|postgres|mysql|redis> host port user password database "query"` runs a query
